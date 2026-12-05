@@ -1,0 +1,37 @@
+<x-layout :title="__('Staff')">
+    <header class="page-head">
+        <h1>{{ __('Staff') }}</h1>
+        <flux:button :href="route('staff.create')" variant="primary" icon="plus">{{ __('Add staff account') }}</flux:button>
+    </header>
+    <section class="panel">
+        <flux:table>
+            <flux:table.columns>
+                <flux:table.column>{{ __('Name') }}</flux:table.column>
+                <flux:table.column>{{ __('Email address') }}</flux:table.column>
+                <flux:table.column>{{ __('Role') }}</flux:table.column>
+                <flux:table.column>{{ __('Status') }}</flux:table.column>
+                <flux:table.column>{{ __('Action') }}</flux:table.column>
+            </flux:table.columns>
+            <flux:table.rows>
+                @foreach ($staff as $account)
+                    <flux:table.row>
+                        <flux:table.cell>{{ $account->name }}</flux:table.cell>
+                        <flux:table.cell>{{ $account->email }}</flux:table.cell>
+                        <flux:table.cell>{{ __(\App\Models\User::ROLES[$account->roleName()] ?? 'Cashier') }}</flux:table.cell>
+                        <flux:table.cell>
+                            <flux:badge size="sm" :color="$account->is_active ? 'green' : 'zinc'">{{ $account->is_active ? __('Active') : __('Disabled') }}</flux:badge>
+                        </flux:table.cell>
+                        <flux:table.cell>
+                            @if (auth()->user()->is($account))
+                                <flux:button :href="route('account.password')" size="sm">{{ __('Change password') }}</flux:button>
+                            @else
+                                <flux:button :href="route('staff.edit', $account)" size="sm">{{ __('Edit') }}</flux:button>
+                            @endif
+                        </flux:table.cell>
+                    </flux:table.row>
+                @endforeach
+            </flux:table.rows>
+        </flux:table>
+        {{ $staff->links() }}
+    </section>
+</x-layout>
