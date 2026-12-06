@@ -8,11 +8,13 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Validation\ValidationException;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
 
 #[Fillable(['name', 'phone'])]
 class Customer extends Model
 {
-    use HasFactory;
+    use HasFactory, LogsActivity;
 
     public const WALK_IN = 'Walk-in customer';
 
@@ -44,8 +46,27 @@ class Customer extends Model
             return self::create($contact);
         }
 
+        $existed = self::where($contact)->lockForUpdate()->exists();
         self::upsert([$contact], ['name', 'phone'], ['phone']);
+        $customer = self::where($contact)->lockForUpdate()->firstOrFail();
 
-        return self::where($contact)->lockForUpdate()->firstOrFail();
+        if (! $existed) {
+            activity('customers')
+                ->performedOn($customer)
+                ->event('created')
+                ->withChanges(['attributes' => ['name' => $customer->name, 'phone' => $customer->phone]])
+                ->log('created');
+        }
+
+        return $customer;
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->useLogName('customers')
+            ->logOnly(['name', 'phone'])
+            ->logOnlyDirty()
+            ->dontLogEmptyChanges();
     }
 }

@@ -12,34 +12,99 @@ class AccessControl
 {
     public const GUARD = 'web';
 
-    public const STAFF_GRANTS = [
-        'inventory.manage' => 'Manage products and stock',
-        'purchases.manage' => 'Manage purchases and supplier payments',
-        'returns.manage' => 'Post returns and refunds',
-        'warranty.manage' => 'Update warranty claims',
+    /** @var array<string, string> */
+    public const PERMISSIONS = [
+        'invoices.view' => 'View sales invoices',
+        'invoices.create' => 'Create sales invoices',
         'profit.view' => 'View profit reports',
+        'payments.view' => 'View payments',
+        'payments.create' => 'Record customer payments',
+        'customers.view' => 'View customers',
+        'customers.manage' => 'Create and edit customers',
+        'inventory.view' => 'View inventory and price tags',
+        'inventory.manage' => 'Manage products and stock',
+        'quotes.view' => 'View quotations',
+        'quotes.manage' => 'Create, accept, and convert quotations',
+        'purchases.manage' => 'Manage purchases and supplier payments',
+        'service.view' => 'View after-sales claims and returns',
+        'warranty.create' => 'Open warranty claims',
+        'warranty.manage' => 'Update warranty claims',
+        'returns.manage' => 'Post returns and refunds',
+        'staff.manage' => 'Manage staff accounts',
+        'roles.manage' => 'Manage roles and permissions',
+        'settings.manage' => 'Manage business settings',
+        'audit.view' => 'View audit log',
     ];
 
     /** @var array<string, list<string>> */
     public const ROLE_PERMISSIONS = [
         'administrator' => [
-            'staff.manage',
-            'settings.manage',
-            'inventory.manage',
-            'purchases.manage',
-            'returns.manage',
-            'warranty.manage',
+            'invoices.view',
+            'invoices.create',
             'profit.view',
+            'payments.view',
+            'payments.create',
+            'customers.view',
+            'customers.manage',
+            'inventory.view',
+            'inventory.manage',
+            'quotes.view',
+            'quotes.manage',
+            'purchases.manage',
+            'service.view',
+            'warranty.create',
+            'warranty.manage',
+            'returns.manage',
+            'staff.manage',
+            'roles.manage',
+            'settings.manage',
+            'audit.view',
         ],
         'manager' => [
-            'inventory.manage',
-            'purchases.manage',
-            'returns.manage',
-            'warranty.manage',
+            'invoices.view',
+            'invoices.create',
             'profit.view',
+            'payments.view',
+            'payments.create',
+            'customers.view',
+            'customers.manage',
+            'inventory.view',
+            'inventory.manage',
+            'quotes.view',
+            'quotes.manage',
+            'purchases.manage',
+            'service.view',
+            'warranty.create',
+            'warranty.manage',
+            'returns.manage',
         ],
-        'cashier' => [],
+        'cashier' => [
+            'invoices.view',
+            'invoices.create',
+            'payments.view',
+            'payments.create',
+            'customers.view',
+            'customers.manage',
+            'inventory.view',
+            'quotes.view',
+            'quotes.manage',
+            'service.view',
+            'warranty.create',
+        ],
     ];
+
+    public static function ensurePermissionsExist(): void
+    {
+        if (! Schema::hasTable(config('permission.table_names.permissions', 'permissions'))) {
+            return;
+        }
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        foreach (array_keys(self::PERMISSIONS) as $permission) {
+            Permission::findOrCreate($permission, self::GUARD);
+        }
+    }
 
     public static function sync(): void
     {
@@ -47,12 +112,7 @@ class AccessControl
             return;
         }
 
-        app(PermissionRegistrar::class)->forgetCachedPermissions();
-
-        $allPermissions = collect(self::ROLE_PERMISSIONS)->flatten()->unique()->values();
-        foreach ($allPermissions as $permission) {
-            Permission::findOrCreate($permission, self::GUARD);
-        }
+        self::ensurePermissionsExist();
 
         foreach (self::ROLE_PERMISSIONS as $roleName => $permissions) {
             $role = Role::findOrCreate($roleName, self::GUARD);

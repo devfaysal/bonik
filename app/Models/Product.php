@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
 
 /**
  * @property ?string $supplier_barcode
@@ -16,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['sku', 'name', 'price_minor', 'unit_cost_minor', 'reorder_level', 'supplier_barcode', 'tracks_serials', 'is_service', 'warranty_months'])]
 class Product extends Model
 {
-    use HasFactory;
+    use HasFactory, LogsActivity;
 
     protected function casts(): array
     {
@@ -69,5 +71,14 @@ class Product extends Model
     public function movements(): HasMany
     {
         return $this->hasMany(StockMovement::class);
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->useLogName('inventory')
+            ->logOnly(['sku', 'name', 'supplier_barcode', 'price_minor', 'unit_cost_minor', 'stock', 'reorder_level', 'tracks_serials', 'is_service', 'warranty_months'])
+            ->logOnlyDirty()
+            ->dontLogEmptyChanges();
     }
 }

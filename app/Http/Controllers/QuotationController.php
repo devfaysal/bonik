@@ -96,6 +96,18 @@ class QuotationController extends Controller
             Quotation::upsert([$quote->getAttributes()], ['submission_id'], ['submission_id']);
 
             $stored = Quotation::where('submission_id', $data['submission_id'])->lockForUpdate()->firstOrFail();
+            activity('quotes')
+                ->performedOn($stored)
+                ->event('created')
+                ->withChanges([
+                    'attributes' => [
+                        'customer' => $stored->customer,
+                        'currency' => $stored->currency,
+                        'total_minor' => $stored->total_minor,
+                        'valid_until' => $stored->valid_until,
+                    ],
+                ])
+                ->log('created');
             if ($stored->customer_id === null && $request->boolean('save_customer')) {
                 $stored->customer_id = Customer::registerContact($stored->customer, $stored->customer_phone)->id;
                 $stored->save();

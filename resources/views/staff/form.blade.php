@@ -10,8 +10,8 @@
         <flux:input :label="__('Email address')" name="email" type="email" :value="old('email', $account->email)" maxlength="255" required />
         <div class="form-pair">
             <flux:select :label="__('Role')" name="role">
-                @foreach (\App\Models\User::ROLES as $role => $name)
-                    <flux:select.option :value="$role" :selected="old('role', $selectedRole) === $role">{{ __($name) }}</flux:select.option>
+                @foreach ($roles as $role)
+                    <flux:select.option :value="$role" :selected="old('role', $selectedRole) === $role">{{ \App\Models\User::roleLabel($role) }}</flux:select.option>
                 @endforeach
             </flux:select>
             <flux:select :label="__('Status')" name="is_active">
@@ -19,22 +19,6 @@
                 <flux:select.option value="0" :selected="! (bool) old('is_active', $account->is_active)">{{ __('Disabled') }}</flux:select.option>
             </flux:select>
         </div>
-        <dl class="space-y-2 text-sm">
-            <div><dt class="font-semibold">{{ __('Cashier') }}</dt><dd>{{ __('Sales, customer payments, quotations, stock lookup and warranty intake.') }}</dd></div>
-            <div><dt class="font-semibold">{{ __('Manager') }}</dt><dd>{{ __('Cashier access plus purchases, stock changes, returns and profit reports.') }}</dd></div>
-            <div><dt class="font-semibold">{{ __('Administrator') }}</dt><dd>{{ __('Manager access plus staff accounts and business settings.') }}</dd></div>
-        </dl>
-        <flux:fieldset>
-            <flux:legend>{{ __('Additional permissions') }}</flux:legend>
-            <flux:description>{{ __('These permissions are added to the selected role.') }}</flux:description>
-            <flux:checkbox.group>
-                @php($grants = (array) old('permissions', $directGrants))
-                @foreach (\App\Support\AccessControl::STAFF_GRANTS as $permission => $label)
-                    <flux:checkbox name="permissions[]" :value="$permission" :label="__($label)" :checked="in_array($permission, $grants, true)" />
-                @endforeach
-            </flux:checkbox.group>
-            <flux:error name="permissions" />
-        </flux:fieldset>
         <flux:input :label="__('New password')" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="72"
             :description="$account->exists ? __('Leave blank to keep the current password.') : __('Use at least 12 characters.')"
             :required="! $account->exists" viewable />

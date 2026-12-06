@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
 
 /**
  * @property ?int $customer_id
@@ -14,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['submission_id', 'customer', 'customer_phone', 'customer_id', 'seller', 'seller_details', 'seller_logo_id', 'currency', 'user_id'])]
 class Invoice extends Model
 {
+    use LogsActivity;
+
     protected function casts(): array
     {
         return ['seller_details' => 'array'];
@@ -75,5 +79,14 @@ class Invoice extends Model
         }
 
         return $this->paidMinor() > 0 ? 'Part paid' : 'Unpaid';
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->useLogName('sales')
+            ->logOnly(['customer', 'customer_phone', 'customer_id', 'currency', 'total_minor', 'credited_minor', 'refunded_minor'])
+            ->logOnlyDirty()
+            ->dontLogEmptyChanges();
     }
 }

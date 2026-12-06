@@ -12,12 +12,13 @@ use App\Models\WarrantyClaim;
 use App\Support\InventoryCost;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Spatie\Activitylog\Facades\Activity;
 
 class PostSaleReturn
 {
     public function handle(User $operator, Invoice $invoice, InvoiceLine $line, array $data): void
     {
-        DB::transaction(function () use ($operator, $data, $invoice, $line) {
+        Activity::defaultCauser($operator, fn () => DB::transaction(function () use ($operator, $data, $invoice, $line) {
             $business = BusinessSetting::sharedLock()->findOrFail(BusinessSetting::WORKSPACE_ID);
             $invoice = Invoice::lockForUpdate()->findOrFail($invoice->id);
             if (SaleReturn::where('invoice_id', $invoice->id)->where('submission_id', $data['submission_id'])->exists()) {
@@ -111,12 +112,12 @@ class PostSaleReturn
             $invoice->credited_minor += $credit;
             $invoice->refunded_minor += $refund;
             $invoice->save();
-        }, attempts: 3);
+        }, attempts: 3));
     }
 
     public function release(User $operator, SaleReturn $return): void
     {
-        DB::transaction(function () use ($operator, $return) {
+        Activity::defaultCauser($operator, fn () => DB::transaction(function () use ($operator, $return) {
             $business = BusinessSetting::sharedLock()->findOrFail(BusinessSetting::WORKSPACE_ID);
             $return = SaleReturn::lockForUpdate()->findOrFail($return->id);
             if ($return->released_at || $return->condition !== 'inspection') {
@@ -130,7 +131,7 @@ class PostSaleReturn
             $this->restock($product, $return, $operator->id, $return->invoice->currency, $business->currency);
             $return->released_at = now();
             $return->save();
-        }, attempts: 3);
+        }, attempts: 3));
     }
 
     private function bulkReturnCost(?int $total, int $units, int $alreadyReturned, int $quantity): ?int

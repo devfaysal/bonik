@@ -57,7 +57,7 @@
                 <p class="empty">{{ __('No payments recorded.') }}</p>
             @endforelse
         </section>
-        @if ($invoice->balanceMinor() > 0)
+        @if ($invoice->balanceMinor() > 0 && Gate::allows('create', App\Models\Payment::class))
         <form class="panel padded space-y-4 no-print" method="post" action="{{ route('payments.store', $invoice) }}">@csrf
             <h2>{{ __('Record payment') }}</h2>
             <flux:input type="hidden" class="hidden!" name="submission_id" :value="old('submission_id', (string) Str::uuid())" />

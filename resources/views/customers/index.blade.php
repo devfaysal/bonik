@@ -1,5 +1,5 @@
 <x-layout :title="__('Customers')">
-    <header class="page-head"><h1>{{ __('Customers') }}</h1><flux:button href="{{ route('customers.create') }}" variant="primary" icon="plus">{{ __('Add customer') }}</flux:button></header>
+    <header class="page-head"><h1>{{ __('Customers') }}</h1>@can('create', App\Models\Customer::class)<flux:button href="{{ route('customers.create') }}" variant="primary" icon="plus">{{ __('Add customer') }}</flux:button>@endcan</header>
     <section class="panel">
         <form class="filter" method="get" action="{{ route('customers.index') }}">
             <flux:input name="q" :aria-label="__('Search customers')" :placeholder="__('Name or phone number')" :value="$search" maxlength="100" icon="magnifying-glass" />

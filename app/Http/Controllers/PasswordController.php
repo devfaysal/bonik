@@ -35,6 +35,12 @@ class PasswordController extends Controller
             $user->session_version++;
             $user->save();
 
+            activity('auth')
+                ->causedBy($user)
+                ->performedOn($user)
+                ->event('password_changed')
+                ->log('Password changed');
+
             return $user->session_version;
         }, attempts: 3);
 

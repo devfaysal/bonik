@@ -5,9 +5,11 @@ namespace App\Livewire;
 use App\Actions\IssueInvoice;
 use App\Models\BusinessSetting;
 use App\Models\Customer;
+use App\Models\Invoice;
 use App\Models\Product;
 use App\Support\CustomerPhone;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
@@ -33,6 +35,7 @@ class InvoiceEditor extends Component
 
     public function mount(): void
     {
+        Gate::authorize('create', Invoice::class);
         $this->submissionId = (string) Str::uuid();
         $this->currency = app(BusinessSetting::class)->currency;
         $selected = request()->query('customer_id');
@@ -110,7 +113,7 @@ class InvoiceEditor extends Component
 
     public function save(IssueInvoice $issue): void
     {
-        abort_unless(auth()->check(), 403);
+        Gate::authorize('create', Invoice::class);
         $this->customer = trim($this->customer);
         $data = $this->validate([
             'customerId' => ['nullable', 'integer', 'exists:customers,id'],

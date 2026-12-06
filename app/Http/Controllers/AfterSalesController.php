@@ -85,13 +85,28 @@ class AfterSalesController extends Controller
                 'created_at' => now(),
             ]);
             $claim->update(['status' => $data['status']]);
+
+            activity('service')
+                ->performedOn($claim)
+                ->event('claim_updated')
+                ->withProperties([
+                    'status' => $data['status'],
+                    'note' => $data['note'],
+                    'customer_contacted' => $request->boolean('customer_contacted'),
+                ])
+                ->log('Warranty claim updated');
         }, attempts: 3);
 
         return back()->with('status', __('Claim updated.'));
     }
 
-    public function form(Invoice $invoice, InvoiceLine $line): View
+    public function form(Request $request, Invoice $invoice, InvoiceLine $line): View
     {
+        abort_unless(
+            $request->user()->can('create', WarrantyClaim::class) || $request->user()->can('create', SaleReturn::class),
+            403,
+        );
+
         return view('service.return', [
             'invoice' => $invoice,
             'line' => $line->load(['sales.serial.purchaseLine.purchase.supplier']),

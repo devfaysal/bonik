@@ -25,7 +25,10 @@ class DemoSeederTest extends TestCase
 
         $this->assertTrue(User::where('email', 'admin@bonik.test')->sole()->hasRole('administrator'));
         $this->assertTrue(User::where('email', 'manager@bonik.test')->sole()->hasRole('manager'));
-        $this->assertTrue(User::where('email', 'cashier@bonik.test')->sole()->hasRole('cashier'));
+        $cashier = User::where('email', 'cashier@bonik.test')->sole();
+        $this->assertTrue($cashier->hasRole('cashier'));
+        $this->assertTrue($cashier->hasAllPermissions(['invoices.view', 'invoices.create', 'payments.view', 'payments.create', 'customers.view', 'customers.manage', 'inventory.view', 'quotes.view', 'quotes.manage', 'service.view', 'warranty.create']));
+        $this->assertFalse($cashier->hasAnyPermission(['profit.view', 'inventory.manage', 'purchases.manage', 'staff.manage', 'audit.view']));
 
         $this->assertSame(11, Product::count());
         $this->assertSame(3, Purchase::count());

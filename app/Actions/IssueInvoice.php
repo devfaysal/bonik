@@ -11,13 +11,14 @@ use App\Support\CustomerPhone;
 use App\Support\InventoryCost;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Spatie\Activitylog\Facades\Activity;
 
 class IssueInvoice
 {
     /** @param array<array-key, array{product_id: int|string, quantity: int|string, serial_numbers?: ?string}> $lines */
     public function handle(User $operator, string $customer, array $lines, string $submissionId, string $draftCurrency, ?string $phone = null, array $quotedPrices = [], ?int $customerId = null, bool $saveCustomer = false): Invoice
     {
-        return DB::transaction(function () use ($operator, $customer, $lines, $submissionId, $draftCurrency, $phone, $quotedPrices, $customerId, $saveCustomer) {
+        return Activity::defaultCauser($operator, fn (): Invoice => DB::transaction(function () use ($operator, $customer, $lines, $submissionId, $draftCurrency, $phone, $quotedPrices, $customerId, $saveCustomer) {
             $business = BusinessSetting::sharedLock()->findOrFail(BusinessSetting::WORKSPACE_ID);
             $products = Product::whereKey(array_column($lines, 'product_id'))
                 ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
@@ -91,6 +92,6 @@ class IssueInvoice
             $invoice->save();
 
             return $invoice;
-        }, attempts: 3);
+        }, attempts: 3));
     }
 }

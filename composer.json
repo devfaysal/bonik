@@ -13,6 +13,7 @@
         "livewire/flux-pro": "^2.22",
         "livewire/livewire": "^4.4",
         "picqer/php-barcode-generator": "^3.3",
+        "spatie/laravel-activitylog": "^5.1",
         "spatie/laravel-permission": "^8.5"
     },
     "require-dev": {

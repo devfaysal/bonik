@@ -9,6 +9,9 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Str;
+use Spatie\Activitylog\Models\Concerns\HasActivity;
+use Spatie\Activitylog\Support\LogOptions;
 use Spatie\Permission\Traits\HasRoles;
 
 #[Fillable(['name', 'email', 'password'])]
@@ -16,7 +19,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, Notifiable;
+    use HasActivity, HasFactory, HasRoles, Notifiable;
 
     public const ROLES = [
         'administrator' => 'Administrator',
@@ -29,6 +32,24 @@ class User extends Authenticatable
     public function roleName(): ?string
     {
         return $this->getRoleNames()->first();
+    }
+
+    public static function roleLabel(?string $role): string
+    {
+        if ($role === null || $role === '') {
+            return __('Cashier');
+        }
+
+        return __(self::ROLES[$role] ?? Str::headline($role));
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->useLogName('staff')
+            ->logOnly(['name', 'email', 'is_active'])
+            ->logOnlyDirty()
+            ->dontLogEmptyChanges();
     }
 
     public static function newPasswordRules(bool $required = true): array

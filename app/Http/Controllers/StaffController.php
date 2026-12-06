@@ -9,6 +9,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Spatie\Permission\Models\Role;
 
 class StaffController extends Controller
 {
@@ -19,7 +20,11 @@ class StaffController extends Controller
 
     public function create(): View
     {
-        return view('staff.form', ['account' => new User, 'selectedRole' => 'cashier', 'directGrants' => []]);
+        return view('staff.form', [
+            'account' => new User,
+            'selectedRole' => 'cashier',
+            'roles' => $this->availableRoles(),
+        ]);
     }
 
     public function store(StaffAccountRequest $request): RedirectResponse
@@ -29,13 +34,17 @@ class StaffController extends Controller
         DB::transaction(function () use ($request, $data) {
             abort_unless(User::lockForUpdate()->findOrFail($request->user()->id)->can('create', User::class), 403);
             $role = $data['role'];
-            $permissions = $data['permissions'];
-            unset($data['role'], $data['permissions']);
+            unset($data['role']);
 
             $account = (new User)->forceFill($data);
             $account->save();
             $account->syncRoles([AccessControl::ensureRoleExists($role)]);
-            $account->syncPermissions($permissions);
+
+            activity('staff')
+                ->performedOn($account)
+                ->event('role_assigned')
+                ->withProperties(['role' => $role])
+                ->log('Staff role assigned');
         }, attempts: 3);
 
         return to_route('staff.index')->with('status', __('Staff account created.'));
@@ -48,7 +57,7 @@ class StaffController extends Controller
         return view('staff.form', [
             'account' => $staff,
             'selectedRole' => $staff->roleName() ?? 'cashier',
-            'directGrants' => $staff->getDirectPermissions()->pluck('name')->all(),
+            'roles' => $this->availableRoles(),
         ]);
     }
 
@@ -64,32 +73,49 @@ class StaffController extends Controller
 
             $account = $accounts[$staff->id];
             $role = $data['role'];
-            $permissions = $data['permissions'];
-            unset($data['role'], $data['permissions']);
+            unset($data['role']);
             if (blank($data['password'] ?? null)) {
                 unset($data['password']);
             }
 
+            $previousRole = $account->roleName();
             $roleChanged = ! $account->hasRole($role) || $account->roles->count() !== 1;
-            $directPermissions = $account->getDirectPermissions()->pluck('name');
-            $editable = array_keys(AccessControl::STAFF_GRANTS);
-            $previousGrants = $directPermissions->intersect($editable);
-            $permissionsChanged = $previousGrants->diff($permissions)->isNotEmpty()
-                || collect($permissions)->diff($previousGrants)->isNotEmpty();
+            $passwordReset = array_key_exists('password', $data);
 
             $account->forceFill($data);
-            if ($roleChanged || $permissionsChanged || $account->isDirty(['is_active', 'password'])) {
+            if ($roleChanged || $account->isDirty(['is_active', 'password'])) {
                 $account->session_version++;
             }
             $account->save();
             if ($roleChanged) {
                 $account->syncRoles([AccessControl::ensureRoleExists($role)]);
+                activity('staff')
+                    ->performedOn($account)
+                    ->event('role_changed')
+                    ->withChanges([
+                        'old' => ['role' => $previousRole],
+                        'attributes' => ['role' => $role],
+                    ])
+                    ->log('Staff role changed');
             }
-            if ($permissionsChanged) {
-                $account->syncPermissions($directPermissions->diff($editable)->concat($permissions)->all());
+            if ($passwordReset) {
+                activity('staff')
+                    ->performedOn($account)
+                    ->event('password_reset')
+                    ->log('Staff password reset');
             }
         }, attempts: 3);
 
         return to_route('staff.index')->with('status', __('Staff account updated.'));
+    }
+
+    /** @return list<string> */
+    private function availableRoles(): array
+    {
+        if (Role::where('guard_name', AccessControl::GUARD)->doesntExist()) {
+            AccessControl::sync();
+        }
+
+        return Role::where('guard_name', AccessControl::GUARD)->orderBy('name')->pluck('name')->all();
     }
 }

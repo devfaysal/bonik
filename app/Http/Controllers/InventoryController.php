@@ -126,6 +126,15 @@ class InventoryController extends Controller
                 InventoryCost::remove($product, -$change);
             }
             $product->save();
+
+            activity('inventory')
+                ->performedOn($product)
+                ->event('stock_adjusted')
+                ->withProperties([
+                    'quantity' => $change,
+                    'reason' => $data['reason'],
+                ])
+                ->log('Stock adjusted');
         }, attempts: 3);
 
         return to_route('inventory.show', $product)->with('status', __('Stock adjustment recorded.'));

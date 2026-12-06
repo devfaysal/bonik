@@ -6,12 +6,15 @@ use App\Models\User;
 use App\Support\AccessControl;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Spatie\Permission\Models\Role;
 
 class StaffAccountRequest extends FormRequest
 {
     protected function prepareForValidation(): void
     {
-        $this->mergeIfMissing(['permissions' => []]);
+        if (Role::where('guard_name', AccessControl::GUARD)->doesntExist()) {
+            AccessControl::sync();
+        }
     }
 
     /** @return array<string, array<mixed>> */
@@ -22,9 +25,12 @@ class StaffAccountRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($staff)],
-            'role' => ['required', Rule::in(array_keys(User::ROLES))],
-            'permissions' => ['present', 'array', 'list', 'max:'.count(AccessControl::STAFF_GRANTS)],
-            'permissions.*' => ['required', 'string', 'distinct', Rule::in(array_keys(AccessControl::STAFF_GRANTS))],
+            'role' => [
+                'required',
+                'string',
+                Rule::exists(config('permission.table_names.roles', 'roles'), 'name')
+                    ->where('guard_name', AccessControl::GUARD),
+            ],
             'is_active' => ['required', 'boolean'],
             'password' => User::newPasswordRules(required: $staff === null),
         ];

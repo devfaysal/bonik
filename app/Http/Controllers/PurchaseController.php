@@ -108,6 +108,17 @@ class PurchaseController extends Controller
                 'created_at' => now(),
             ]);
             $purchase->increment('paid_minor', $amount);
+
+            activity('purchases')
+                ->performedOn($purchase)
+                ->event('supplier_payment')
+                ->withProperties([
+                    'amount_minor' => $amount,
+                    'currency' => $purchase->currency,
+                    'method' => $data['method'],
+                    'reference' => $data['reference'] ?? null,
+                ])
+                ->log('Supplier payment recorded');
         }, attempts: 3);
 
         return back()->with('status', __('Supplier payment recorded.'));

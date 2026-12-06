@@ -11,12 +11,13 @@ use App\Support\InventoryCost;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Spatie\Activitylog\Facades\Activity;
 
 class ReceivePurchase
 {
     public function handle(User $operator, array $data): Purchase
     {
-        return DB::transaction(function () use ($data, $operator) {
+        return Activity::defaultCauser($operator, fn (): Purchase => DB::transaction(function () use ($data, $operator) {
             $business = BusinessSetting::sharedLock()->findOrFail(BusinessSetting::WORKSPACE_ID);
             Supplier::upsert([['name' => $data['supplier']]], ['name'], ['name']);
             $supplier = Supplier::where('name', $data['supplier'])->lockForUpdate()->firstOrFail();
@@ -75,6 +76,6 @@ class ReceivePurchase
             $purchase->save();
 
             return $purchase;
-        }, attempts: 3);
+        }, attempts: 3));
     }
 }

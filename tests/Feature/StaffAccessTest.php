@@ -6,11 +6,13 @@ use App\Livewire\InvoiceEditor;
 use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\User;
+use App\Support\AccessControl;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class StaffAccessTest extends TestCase
@@ -66,30 +68,19 @@ class StaffAccessTest extends TestCase
         $this->assertTrue($owner->fresh()->hasRole('administrator'));
     }
 
-    public function test_individual_permissions_can_be_granted_and_revoked_without_changing_the_staff_role(): void
+    public function test_staff_form_lists_available_roles_without_per_user_permission_overrides(): void
     {
         $owner = User::factory()->administrator()->create();
         $cashier = User::factory()->cashier()->create();
-        $attributes = ['name' => $cashier->name, 'email' => $cashier->email, 'role' => 'cashier', 'is_active' => '1'];
 
-        $this->actingAs($owner)->get(route('staff.edit', $cashier))->assertOk()->assertSee('Additional permissions');
-        $this->put(route('staff.update', $cashier), $attributes + ['permissions' => ['staff.manage']])
-            ->assertSessionHasErrors('permissions.0');
-        $this->put(route('staff.update', $cashier), $attributes + ['permissions' => ['profit.view']])
-            ->assertRedirect(route('staff.index'))->assertSessionHasNoErrors();
+        $this->actingAs($owner)->get(route('staff.create'))
+            ->assertOk()
+            ->assertSee('Cashier')
+            ->assertDontSee('Additional permissions');
 
-        $this->actingAs($cashier->fresh())->withSession(['staff_session_version' => 1])
-            ->get(route('dashboard'))->assertOk()->assertSee('Profit this month');
-        $this->get(route('purchases.index'))->assertForbidden();
-        $this->assertTrue($cashier->fresh()->hasRole('cashier'));
-
-        $this->actingAs($owner)->withSession(['staff_session_version' => 0])
-            ->put(route('staff.update', $cashier), $attributes)
-            ->assertRedirect(route('staff.index'))->assertSessionHasNoErrors();
-        $this->actingAs($cashier->fresh())->withSession(['staff_session_version' => 1])
-            ->get(route('dashboard'))->assertRedirect(route('login'));
-        $this->actingAs($cashier->fresh())->withSession(['staff_session_version' => 2])
-            ->get(route('dashboard'))->assertOk()->assertDontSee('Profit this month');
+        $this->actingAs($owner)->get(route('staff.edit', $cashier))
+            ->assertOk()
+            ->assertDontSee('Additional permissions');
     }
 
     public function test_a_staff_permission_alone_does_not_allow_assigning_administrator_roles(): void
@@ -109,7 +100,40 @@ class StaffAccessTest extends TestCase
         $this->get(route('inventory.create'))->assertForbidden();
     }
 
-    public function test_cashier_can_issue_and_collect_sales_but_cannot_change_stock_or_post_returns(): void
+    public function test_role_with_no_permissions_cannot_access_protected_resources(): void
+    {
+        $restrictedRole = Role::create(['name' => 'trainee', 'guard_name' => AccessControl::GUARD]);
+        $trainee = User::factory()->create();
+        $trainee->syncRoles([$restrictedRole]);
+        $product = Product::factory()->create();
+
+        $this->actingAs($trainee);
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('No workspace modules are assigned to your role yet.')
+            ->assertDontSee('Sales invoices')
+            ->assertDontSee('Customers')
+            ->assertDontSee('Inventory')
+            ->assertDontSee('Quotations')
+            ->assertDontSee('After-sales')
+            ->assertDontSee('Payments');
+
+        $this->get(route('invoices.index'))->assertForbidden();
+        $this->get(route('invoices.create'))->assertForbidden();
+        $this->get(route('customers.index'))->assertForbidden();
+        $this->get(route('inventory.index'))->assertForbidden();
+        $this->get(route('inventory.show', $product))->assertForbidden();
+        $this->get(route('quotes.index'))->assertForbidden();
+        $this->get(route('service.index'))->assertForbidden();
+        $this->get(route('payments.index'))->assertForbidden();
+        $this->get(route('purchases.index'))->assertForbidden();
+        $this->get(route('staff.index'))->assertForbidden();
+        $this->get(route('roles.index'))->assertForbidden();
+        $this->get(route('audit.index'))->assertForbidden();
+        $this->get(route('settings.business'))->assertForbidden();
+    }
+
+    public function test_cashier_with_sales_permissions_can_issue_and_collect_sales_but_cannot_change_stock_or_post_returns(): void
     {
         $cashier = User::factory()->cashier()->create();
         $product = Product::factory()->create(['stock' => 2, 'unit_cost_minor' => 12345, 'price_minor' => 20000]);
@@ -148,6 +172,7 @@ class StaffAccessTest extends TestCase
     {
         $owner = User::factory()->create();
         $cashier = User::factory()->cashier()->create();
+        $cashier->givePermissionTo('invoices.create');
         $attributes = ['name' => $cashier->name, 'email' => $cashier->email, 'role' => 'cashier'];
         $this->actingAs($owner)->put(route('staff.update', $cashier), $attributes + ['is_active' => '0'])
             ->assertSessionHasNoErrors();
@@ -167,6 +192,7 @@ class StaffAccessTest extends TestCase
     {
         $owner = User::factory()->create();
         $cashier = User::factory()->cashier()->create();
+        $cashier->givePermissionTo('invoices.create');
         $product = Product::factory()->create(['stock' => 1]);
         $this->actingAs($cashier);
         $page = $this->get(route('invoices.create'))->assertOk();
