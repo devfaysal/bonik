@@ -11,14 +11,18 @@
         <flux:button type="submit">{{ __('Add scanned item') }}</flux:button>
     </form>
     <form wire:submit="save" class="panel padded space-y-6">
-        <x-customer-select :customers="$customers" wire:model.live="customerId" />
+        @if ($customers !== null)
+            <x-customer-select :customers="$customers" wire:model.live="customerId" />
+        @endif
         @if (blank($customerId))
             <div class="space-y-3">
                 <div class="form-pair">
                     <flux:input wire:model="customer" :label="__('Customer name')" :placeholder="__('Walk-in customer')" maxlength="255" />
                     <flux:input wire:model="customerPhone" :label="__('Customer phone')" type="tel" maxlength="40" />
                 </div>
-                <flux:checkbox wire:model="saveCustomer" :label="__('Save customer for future sales')" />
+                @can('create', App\Models\Customer::class)
+                    <flux:checkbox wire:model="saveCustomer" :label="__('Save customer for future sales')" />
+                @endcan
             </div>
         @endif
         <div><h2>{{ __('Invoice items') }}</h2>

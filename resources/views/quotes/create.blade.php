@@ -3,11 +3,15 @@
     <header class="page-head"><div><a class="back" href="{{ route('quotes.index') }}">{{ __('← Quotations') }}</a><h1>{{ __('New quotation') }}</h1></div></header>
     <form class="panel padded space-y-5" method="post" action="{{ route('quotes.store') }}">@csrf<x-submission-token /><x-form-errors />
         <flux:input type="hidden" name="currency" class="hidden!" :value="$business->currency" />
-        <div class="space-y-3" x-data="{ selected: @js((string) old('customer_id', $selectedCustomerId)) }">
-            <x-customer-select :customers="$customers" name="customer_id" x-model="selected" />
+        <div class="space-y-3" x-data="{ selected: @js($customers === null ? '' : (string) old('customer_id', $selectedCustomerId)) }">
+            @if ($customers !== null)
+                <x-customer-select :customers="$customers" name="customer_id" x-model="selected" />
+            @endif
             <fieldset x-show="!selected" x-bind:disabled="!!selected" x-cloak class="space-y-3">
                 <div class="form-pair"><flux:input :label="__('Customer')" name="customer" :value="old('customer')" maxlength="255" required /><flux:input :label="__('Customer phone')" type="tel" name="customer_phone" :value="old('customer_phone')" maxlength="40" /></div>
-                <flux:checkbox name="save_customer" value="1" :checked="(bool) old('save_customer')" :label="__('Save customer for future sales')" />
+                @can('create', App\Models\Customer::class)
+                    <flux:checkbox name="save_customer" value="1" :checked="(bool) old('save_customer')" :label="__('Save customer for future sales')" />
+                @endcan
             </fieldset>
         </div>
         <div class="form-pair"><flux:input :label="__('Installation site')" name="site" :value="old('site')" maxlength="255" /><flux:input :label="__('Valid through')" type="date" name="valid_until" :value="old('valid_until',now($business->timezone)->addDays(30)->toDateString())" required /></div>

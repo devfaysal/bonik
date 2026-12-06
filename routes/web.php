@@ -43,8 +43,8 @@ Route::middleware('auth')->group(function () {
         ->middlewareFor(['show'], 'can:view,customer')
         ->middlewareFor(['create', 'store'], 'can:create,'.Customer::class)
         ->middlewareFor(['edit', 'update'], 'can:update,customer');
-    Route::post('invoices/{invoice}/customer', [CustomerController::class, 'fromInvoice'])->name('customers.from-invoice')->middleware('can:create,'.Customer::class);
-    Route::post('quotes/{quote}/customer', [CustomerController::class, 'fromQuotation'])->name('customers.from-quote')->middleware('can:create,'.Customer::class);
+    Route::post('invoices/{invoice}/customer', [CustomerController::class, 'fromInvoice'])->name('customers.from-invoice')->middleware(['can:view,invoice', 'can:create,'.Customer::class]);
+    Route::post('quotes/{quote}/customer', [CustomerController::class, 'fromQuotation'])->name('customers.from-quote')->middleware(['can:view,quote', 'can:create,'.Customer::class]);
     Route::resource('purchases', PurchaseController::class)->only('index', 'create', 'store', 'show')
         ->middlewareFor(['index'], 'can:viewAny,'.Purchase::class)
         ->middlewareFor(['show'], 'can:view,purchase')

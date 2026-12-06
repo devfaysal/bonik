@@ -16,6 +16,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -28,12 +29,16 @@ class QuotationController extends Controller
 
     public function create(Request $request): View
     {
+        if ($request->filled('customer_id')) {
+            Gate::authorize('viewAny', Customer::class);
+        }
         $data = $request->validate(['kit' => 'nullable|integer|exists:kits,id', 'customer_id' => 'nullable|integer|exists:customers,id']);
         $kit = isset($data['kit']) ? Kit::findOrFail($data['kit']) : null;
 
         return view('quotes.create', ['kit' => $kit, 'products' => Product::orderBy('name')->get(),
             'selectedCustomerId' => $data['customer_id'] ?? null,
-            'customers' => Customer::orderBy('name')->orderBy('id')->get(['id', 'name', 'phone']),
+            'customers' => Gate::allows('viewAny', Customer::class)
+                ? Customer::orderBy('name')->orderBy('id')->get(['id', 'name', 'phone']) : null,
         ]);
     }
 

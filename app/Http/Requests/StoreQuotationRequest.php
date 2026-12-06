@@ -2,12 +2,20 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Customer;
 use App\Support\CustomerPhone;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 class StoreQuotationRequest extends FormRequest
 {
+    public function authorize(): bool
+    {
+        return (! $this->filled('customer_id') || Gate::allows('viewAny', Customer::class))
+            && (! $this->boolean('save_customer') || Gate::allows('create', Customer::class));
+    }
+
     /** @return array<string, array<mixed>|string> */
     public function rules(): array
     {

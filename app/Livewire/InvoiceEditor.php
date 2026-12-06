@@ -39,8 +39,11 @@ class InvoiceEditor extends Component
         $this->submissionId = (string) Str::uuid();
         $this->currency = app(BusinessSetting::class)->currency;
         $selected = request()->query('customer_id');
-        if (is_scalar($selected) && ctype_digit((string) $selected) && Customer::whereKey($selected)->exists()) {
-            $this->customerId = (string) $selected;
+        if (filled($selected)) {
+            Gate::authorize('viewAny', Customer::class);
+            if (is_scalar($selected) && ctype_digit((string) $selected) && Customer::whereKey($selected)->exists()) {
+                $this->customerId = (string) $selected;
+            }
         }
         $this->addLine();
     }
@@ -114,6 +117,12 @@ class InvoiceEditor extends Component
     public function save(IssueInvoice $issue): void
     {
         Gate::authorize('create', Invoice::class);
+        if (filled($this->customerId)) {
+            Gate::authorize('viewAny', Customer::class);
+        }
+        if ($this->saveCustomer) {
+            Gate::authorize('create', Customer::class);
+        }
         $this->customer = trim($this->customer);
         $data = $this->validate([
             'customerId' => ['nullable', 'integer', 'exists:customers,id'],
@@ -151,7 +160,8 @@ class InvoiceEditor extends Component
 
         return view('livewire.invoice-editor', [
             'products' => $products, 'amounts' => $amounts,
-            'customers' => Customer::orderBy('name')->orderBy('id')->get(['id', 'name', 'phone']),
+            'customers' => Gate::allows('viewAny', Customer::class)
+                ? Customer::orderBy('name')->orderBy('id')->get(['id', 'name', 'phone']) : null,
         ]);
     }
 }

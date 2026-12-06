@@ -11,6 +11,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class CustomerController extends Controller
@@ -45,8 +46,10 @@ class CustomerController extends Controller
     {
         return view('customers.show', [
             'customer' => $customer,
-            'invoices' => $customer->invoices()->withSum('payments', 'amount_minor')->latest('id')->paginate(15, pageName: 'invoices_page')->withQueryString(),
-            'quotes' => $customer->quotations()->latest('id')->paginate(15, pageName: 'quotes_page')->withQueryString(),
+            'invoices' => Gate::allows('viewAny', Invoice::class)
+                ? $customer->invoices()->withSum('payments', 'amount_minor')->latest('id')->paginate(15, pageName: 'invoices_page')->withQueryString() : null,
+            'quotes' => Gate::allows('viewAny', Quotation::class)
+                ? $customer->quotations()->latest('id')->paginate(15, pageName: 'quotes_page')->withQueryString() : null,
         ]);
     }
 
